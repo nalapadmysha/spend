@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Daily Spend Tracker</title>
+<meta name="claude:search" content="A simple daily spending tracker. Add an expense with amount, category and note, see today's total and the last seven days. Clean mobile layout in rupees, similar to a budgeting or expense diary app.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Spend">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffe0ee">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" type="image/png" href="icon.png">
+
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#fff0f6;--bg2:#ffe0ee;--card:#fffafc;--text:#4a2336;--muted:#a9708a;--accent:#ec5f9e;--line:#f8cfe0;--danger:#d6456b}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1f1419;--bg2:#2e1a26;--card:#2d1b26;--text:#fbeef3;--muted:#c49aae;--accent:#ff7eb6;--line:#4a2b3b;--danger:#ff8a8a}}
+:root[data-theme="dark"]{--bg:#1f1419;--bg2:#2e1a26;--card:#2d1b26;--text:#fbeef3;--muted:#c49aae;--accent:#ff7eb6;--line:#4a2b3b;--danger:#ff8a8a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+button{touch-action:manipulation}
+input,select{font-size:16px;min-height:48px}
+html{scroll-padding-top:env(safe-area-inset-top,0px);min-height:100%;background:linear-gradient(180deg,var(--bg),var(--bg2)) fixed}
+body{margin:0 auto;background:transparent;color:var(--text);font-family:"Poppins",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;max-width:480px;padding:18px 16px 28px}
+.brand{font-size:13px;letter-spacing:.08em;text-transform:lowercase;color:var(--accent);font-weight:600}
+h1{font-size:15px;font-weight:600;color:var(--muted);margin:4px 0 0}
+.total{font-size:46px;font-weight:700;margin:2px 0 14px;color:var(--accent)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px;margin-bottom:16px;box-shadow:0 6px 18px rgba(236,95,158,.12)}
+input,select,button{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px;width:100%}
+input:focus,select:focus{outline:2px solid var(--accent);outline-offset:0}
+.row{display:flex;gap:8px;margin-bottom:8px}
+button.add{background:linear-gradient(135deg,#ff8ec1,#ec5f9e);color:#fff;border:0;font-weight:600;border-radius:16px;padding:14px;box-shadow:0 6px 14px rgba(236,95,158,.35)}
+h2{font-size:14px;margin:0 0 8px;color:var(--muted);font-weight:600}
+.item{display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border:0}
+.item small{display:block;color:var(--muted)}
+.item button{width:auto;border:0;background:none;color:var(--danger);padding:12px 14px}
+.day{display:flex;justify-content:space-between;padding:6px 0}
+.empty{color:var(--muted);padding:6px 0}
+.sub{color:var(--muted);font-size:14px;margin:-8px 0 14px}
+.sub b{color:var(--text)}
+.tabs{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;display:flex;gap:6px;padding:5px;margin:0 0 14px;box-shadow:0 6px 16px rgba(236,95,158,.15);background:var(--card);border:1px solid var(--line);border-radius:18px}
+.tabs button{width:auto;flex:1;border:0;background:transparent;color:var(--muted);font-weight:600;border-radius:14px;padding:13px 10px;font-size:15px}
+.tabs button.on{background:var(--bg2);color:var(--accent)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<nav class="tabs"><button id="tabHome" class="on">Home</button><button id="tabHist">History</button><button id="tabWeek">Weekly</button></nav>
+<div id="home">
+<div class="brand">✿ my spending diary</div>
+<h1 id="today"></h1>
+<div class="total" id="total">₹0</div>
+<div class="sub">This week: <b id="wk">₹0</b> · Spent so far: <b id="all">₹0</b></div>
+
+<div class="card">
+  <div class="row">
+    <input id="amt" type="number" inputmode="decimal" placeholder="Amount (₹)">
+    <select id="cat">
+      <option>Food</option><option>Travel</option><option>Shopping</option>
+      <option>Bills</option><option>Fun</option><option>Other</option>
+    </select>
+  </div>
+  <div class="row"><input id="note" type="text" placeholder="Note (optional)"></div>
+  <button class="add" id="addBtn">Add expense</button>
+</div>
+
+<div class="card"><h2>Today</h2><div id="list"></div></div>
+</div>
+<div id="history" hidden>
+<div class="brand">✿ history</div>
+<div class="card"><h2>Last 7 days</h2><div id="week"></div></div>
+</div>
+<div id="weekly" hidden>
+<div class="brand">✿ weekly</div>
+<div class="card"><h2>Weekly totals (Mon–Sun, updates automatically)</h2><div id="weeks"></div></div>
+</div>
+
+<script>
+var KEY="spend-tracker-v1",items=[];
+try{items=JSON.parse(localStorage.getItem(KEY)||"[]")}catch(e){items=[]}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(items))}catch(e){}}
+function ds(d){var m=d.getMonth()+1,x=d.getDate();return d.getFullYear()+"-"+(m<10?"0":"")+m+"-"+(x<10?"0":"")+x}
+function fmt(n){return "₹"+(Math.round(n*100)/100).toLocaleString("en-IN")}
+function esc(s){return s.replace(/[&<>]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;"}[c]})}
+function render(){
+  var t=ds(new Date()),td=items.filter(function(i){return i.d===t});
+  document.getElementById("today").textContent=new Date().toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"short"});
+  document.getElementById("total").textContent=fmt(td.reduce(function(a,b){return a+b.a},0));
+  document.getElementById("list").innerHTML=td.length?td.slice().reverse().map(function(i){
+    return '<div class="item"><div>'+fmt(i.a)+'<small>'+esc(i.c)+(i.n?' · '+esc(i.n):'')+'</small></div><button data-id="'+i.id+'">Delete</button></div>'}).join(""):'<div class="empty">Nothing spent yet today.</div>';
+  var w="";
+  for(var k=0;k<7;k++){var d=new Date();d.setDate(d.getDate()-k);var s=ds(d);
+    var sum=items.filter(function(i){return i.d===s}).reduce(function(a,b){return a+b.a},0);
+    w+='<div class="day"><span>'+(k===0?"Today":d.toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short"}))+'</span><strong>'+fmt(sum)+'</strong></div>'}
+  document.getElementById("week").innerHTML=w;
+  var sumOf=function(l){return l.reduce(function(a,b){return a+b.a},0)};
+  document.getElementById("all").textContent=fmt(sumOf(items));
+  var mon=function(d){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return x};
+  var m0=mon(new Date()),wh="",wkNow=0;
+  for(var j=0;j<8;j++){
+    var a=new Date(m0);a.setDate(a.getDate()-7*j);
+    var b=new Date(a);b.setDate(b.getDate()+6);
+    var sa=ds(a),sb=ds(b);
+    var tot=sumOf(items.filter(function(i){return i.d>=sa&&i.d<=sb}));
+    if(j===0)wkNow=tot;
+    var lab=a.toLocaleDateString("en-IN",{day:"numeric",month:"short"})+" – "+b.toLocaleDateString("en-IN",{day:"numeric",month:"short"});
+    wh+='<div class="day"><span>'+(j===0?"This week":lab)+'</span><strong>'+fmt(tot)+'</strong></div>';
+  }
+  document.getElementById("wk").textContent=fmt(wkNow);
+  document.getElementById("weeks").innerHTML=wh;
+}
+document.getElementById("addBtn").onclick=function(){
+  var a=parseFloat(document.getElementById("amt").value);
+  if(!(a>0))return;
+  items.push({id:Date.now(),a:a,c:document.getElementById("cat").value,n:document.getElementById("note").value.trim(),d:ds(new Date())});
+  save();document.getElementById("amt").value="";document.getElementById("note").value="";render();
+};
+document.getElementById("list").onclick=function(e){
+  var id=e.target.getAttribute("data-id");if(!id)return;
+  items=items.filter(function(i){return String(i.id)!==id});save();render();
+};
+function show(n){
+  var names=["home","history","weekly"],tabs={home:"tabHome",history:"tabHist",weekly:"tabWeek"};
+  names.forEach(function(k){
+    document.getElementById(k).hidden=(k!==n);
+    document.getElementById(tabs[k]).className=(k===n)?"on":"";
+  });
+  window.scrollTo(0,0);
+}
+document.getElementById("tabHome").onclick=function(){show("home")};
+document.getElementById("tabHist").onclick=function(){show("history")};
+document.getElementById("tabWeek").onclick=function(){show("weekly")};
+render();
+</script>
+</body>
+</html>
